@@ -2,13 +2,13 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 ---
 
-<BaseLayout title="Replay Attack Prevention" description="RCAN §8.3 — sliding-window msg_id seen-set, replay window, and anti-DoS ordering for replay checks.">
+<BaseLayout title="Replay Attack Prevention" description="RCAN §5.5 (formerly §8.3) — sliding-window msg_id seen-set, replay window, and anti-DoS ordering for replay checks.">
   <nav class="doc-nav">
     <a href="/docs/">← Documentation</a>
   </nav>
 
   <article class="doc-article">
-    <h1>§8.3 — Replay Attack Prevention <span class="badge-new">v1.5</span></h1>
+    <h1>§5.5 (formerly §8.3) — Replay Attack Prevention <span class="badge-new">v1.5</span></h1>
     <p class="lead">Without replay prevention, a captured signed command is valid forever. v1.5 adds a mandatory timestamp freshness bound and a sliding-window msg_id seen-set to block replayed messages.</p>
 
     <div class="callout callout-critical">
@@ -30,7 +30,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
         <li>Default <code>replay_window_s</code>: <strong>30 seconds</strong></li>
         <li>Configurable range: 5–300 seconds (via <code>security.replay_window_s</code>)</li>
         <li>For <strong>SAFETY messages (type 6)</strong>: window MUST NOT exceed <strong>10 seconds</strong></li>
-        <li>Clock drift tolerance: ±5s (enforced by §8.4 time sync requirement)</li>
+        <li>Clock drift tolerance: ±5s (enforced by §5.6 time sync requirement)</li>
       </ul>
 
       <h3>2. msg_id Seen-Set (Sliding Window)</h3>
@@ -120,7 +120,7 @@ except ReplayAttackError as e:
     <section>
       <h2>See Also</h2>
       <ul>
-        <li><a href="/docs/safety/#time-sync">§8.4 Time Synchronization</a> — required for accurate timestamp comparison</li>
+        <li><a href="/docs/safety/#time-sync">§5.6 Time Synchronization</a> — required for accurate timestamp comparison</li>
         <li><a href="/docs/qos/">QoS &amp; Delivery Guarantees</a> — interaction between replay prevention and QoS retry</li>
         <li><a href="/docs/messages/#version-compatibility">§3.5 Version Compatibility</a> — replay check precedes version check? No: version check is first, replay check is third</li>
         <li><a href="/docs/error-codes/">Error Codes</a> — REPLAY_DETECTED, MESSAGE_STALE</li>
