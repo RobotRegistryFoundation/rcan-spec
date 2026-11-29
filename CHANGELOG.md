@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+### Added: §8.6 domain proof and validity of signed records (#241)
+- `src/pages/docs/key-rotation.astro`: optional `domain_proof` member on Ed25519 keys in
+  `rcan-keys.json` (Ed25519 over `rcan-keys domain-proof/1 domain=<host> kid=<thumbprint>`),
+  so a verifier can tell a key's holder chose to publish it on that domain. Readers that do
+  not use it ignore it (RFC 7517 §4).
+- Same page: rule for signed records with their own signing time (accept a key that was
+  valid when the record was signed; reject at or after `revoked_at`), and note that a key
+  set may carry Bounded Embodiment `key-0.1` entries.
+- Additive and optional; no change to how live messages are verified.
+
+### Added: `cell-passport` audit-bundle artifact type (#244)
+- Adds `cell-passport` to the `artifact_type` enum in `schemas/audit-bundle-v1.json`
+  and to the registry table in `spec/audit-bundle-v1.md` (audit bundle v1.1, additive).
+  A cell passport is the signed record of one robot cell as commissioned, chained
+  across later changes of limits. Normative; accepted 2026-11-29 by the maintainer.
+
 ### Fixed: the rcan.dev root node now publishes its public key
 - `/.well-known/rcan-node.json` served `public_key: null`, so SDK `NodeClient`
   discovery against rcan.dev failed with `missing_pubkey`. The manifest code was
@@ -92,6 +108,21 @@ first, this becomes v3.4.0.
 - Section references on the MCP, training-consent, messages, delegation and compliance
   pages fixed; `continuonai` GitHub links point at RobotRegistryFoundation.
 - `VERSIONING.md` current version is v3.2.0.
+
+### Changed: canonical JSON states RFC 8785's rules (audit-bundle-v1), normative
+- `spec/audit-bundle-v1.md` said both "Unicode code-point order" and "matches RFC 8785".
+  It now states RFC 8785's rules: member names in UTF-16 code-unit order, binary64
+  numbers written as ECMAScript's `Number::toString` writes them, the string escapes,
+  and an error for NaN, Infinity and unpaired surrogates.
+- `fixtures/canonical-json-v1.json` gains five cases (UTF-16 order, integer-like names,
+  ECMAScript number forms, integers beyond 2^53, string escapes) and an `error_cases`
+  array of inputs that must fail. The 12 existing cases are unchanged, and consumers
+  that read only `cases` are unaffected.
+- `scripts/assurance/evidence-chain.ts` throws `CanonicalJsonError`
+  (`non_finite_number`, `invalid_string`) where it wrote `null` or an escape. Its output
+  for every other value is unchanged, so the existing hashes (rover envelope
+  `sha256:b36eaa…`, chain head `sha256:b580f2…`) still hold.
+- The SDKs follow in their own releases: rcan-py#66 and rcan-ts#55.
 
 ### Changed
 - Physical assurance levels renamed A1–A3 → BE-1, BE-2, BE-3 (Bounded Embodiment), because "A3" is the Association for Advancing Automation, which publishes ANSI/A3 R15.06 and runs the US delegation to ISO/TC 299.
