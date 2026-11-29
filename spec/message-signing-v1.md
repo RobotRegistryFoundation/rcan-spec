@@ -1,6 +1,6 @@
-# Message signing v1 (DRAFT)
+# Message signing v1
 
-> **Status:** Draft spec change. It needs the 14-day comment period and two outside approvals before it is normative.
+> **Status:** Accepted 2026-11-29 by the maintainer, the foundation's only formal member, without waiting for a comment period. The 14-day period and two outside approvals are proposed governance rules that are not yet in force. Comments are still welcome; a later spec change can amend this one.
 > **Fixture:** [`fixtures/message-signing-v1.json`](../fixtures/message-signing-v1.json)
 > **Replaces:** the "canonical payload to sign" placeholder in `docs/crypto/pqc-profile.md` for RCAN messages.
 
@@ -81,4 +81,4 @@ SDK changes needed: let `verify_body` / `verifyBody` work without `pq_signing_pu
 - 11 signature cases (2 valid, 9 that MUST be rejected);
 - public test keys derived from published seeds, so anyone can regenerate them (`scripts/fixtures/gen-message-signing-v1.mjs`).
 
-The vectors were generated with `@noble/post-quantum` and `@noble/curves`. They were checked independently with rcan-py's `canonical_json`, `dilithium-py` and `cryptography`: all 17 cases agree. `tests/message-signing-v1.test.ts` re-checks them on every CI run.
+The vectors were generated with `@noble/post-quantum` (ML-DSA-65) and Node `crypto` (Ed25519). They were checked independently with rcan-py's `canonical_json`, `dilithium-py` and `cryptography`: all 17 cases agree. `tests/message-signing-v1.test.ts` re-checks them on every CI run.

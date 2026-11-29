@@ -7,9 +7,8 @@
 //
 // Run from the repo root: node scripts/fixtures/gen-message-signing-v1.mjs
 import { writeFileSync } from "node:fs";
-import { createHash } from "node:crypto";
+import { createHash, createPrivateKey, createPublicKey, sign as nodeSign } from "node:crypto";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
-import { ed25519 } from "@noble/curves/ed25519.js";
 
 // rcan-canonical-json-v1: keys sorted at every level, no whitespace,
 // raw UTF-8, whole-number floats written as integers.
@@ -33,7 +32,10 @@ const SEED_LABELS = {
 };
 const pq = ml_dsa65.keygen(seed(SEED_LABELS.ml_dsa));
 const edSecret = seed(SEED_LABELS.ed25519);
-const edPub = ed25519.getPublicKey(edSecret);
+// Ed25519 from a 32-byte seed via node:crypto (PKCS8 = fixed prefix + seed).
+const edKey = createPrivateKey({ key: Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), Buffer.from(edSecret)]), format: "der", type: "pkcs8" });
+const edPub = new Uint8Array(Buffer.from(createPublicKey(edKey).export({ format: "jwk" }).x, "base64url"));
+const ed25519 = { sign: (msg) => new Uint8Array(nodeSign(null, msg, edKey)) };
 const pqKid = sha256hex(pq.publicKey).slice(0, 8);
 
 function signingInput(msg) {
@@ -49,7 +51,7 @@ function sign(msg) {
     ...unsigned,
     sig: {
       ml_dsa: b64(ml_dsa65.sign(input, pq.secretKey)),
-      ed25519: b64(ed25519.sign(input, edSecret)),
+      ed25519: b64(ed25519.sign(input)),
       ed25519_pub: b64(edPub),
     },
   };
@@ -134,7 +136,7 @@ const legacy = (() => {
   return {
     ...structuredClone(full),
     pq_kid: pqKid,
-    sig: { ml_dsa: b64(ml_dsa65.sign(input, pq.secretKey)), ed25519: b64(ed25519.sign(input, edSecret)), ed25519_pub: b64(edPub) },
+    sig: { ml_dsa: b64(ml_dsa65.sign(input, pq.secretKey)), ed25519: b64(ed25519.sign(input)), ed25519_pub: b64(edPub) },
   };
 })();
 
@@ -147,7 +149,7 @@ const sigCases = [
   tamper("member_added", "A member added after signing.", (m) => { m.read_only = false; }),
   tamper("member_removed", "delegation_chain removed after signing.", (m) => { delete m.delegation_chain; }),
   tamper("ed25519_half_wrong", "Ed25519 half replaced by a signature over different bytes; ML-DSA half intact. Both halves are required.", (m) => {
-    m.sig.ed25519 = b64(ed25519.sign(new TextEncoder().encode("other"), edSecret));
+    m.sig.ed25519 = b64(ed25519.sign(new TextEncoder().encode("other")));
   }),
   tamper("ml_dsa_half_missing", "ML-DSA half removed.", (m) => { delete m.sig.ml_dsa; }),
   tamper("pq_kid_mismatch", "pq_kid does not match the first 8 hex of SHA-256 over the raw ML-DSA public key.", (m) => { m.pq_kid = "00000000"; }),
@@ -156,7 +158,7 @@ const sigCases = [
 
 const fixture = {
   format: "rcan-message-signing-v1",
-  status: "DRAFT, see spec/message-signing-v1.md",
+  status: "Accepted 2026-11-29, see spec/message-signing-v1.md",
   description: "Signing input and hybrid signature vectors for RCAN messages. rcan-py, rcan-ts and any other implementation MUST produce the same signing input bytes and the same accept/reject result for every case.",
   canonicalization: "rcan-canonical-json-v1 (fixtures/canonical-json-v1.json)",
   test_keys: {

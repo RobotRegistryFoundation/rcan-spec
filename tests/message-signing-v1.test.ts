@@ -1,8 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { createHash } from "node:crypto";
+import { createHash, createPublicKey, verify as nodeVerify } from "node:crypto";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
-import { ed25519 } from "@noble/curves/ed25519.js";
 
 const fx = JSON.parse(readFileSync("fixtures/message-signing-v1.json", "utf8"));
 
@@ -32,7 +31,8 @@ function verify(msg: Record<string, unknown>): boolean {
   const input = signingInput(msg);
   try {
     if (!ml_dsa65.verify(b64d(sig.ml_dsa as string), input, pqPub)) return false;
-    return ed25519.verify(b64d(sig.ed25519 as string), input, b64d(sig.ed25519_pub as string));
+    const edKey = createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x: Buffer.from(sig.ed25519_pub as string, "base64").toString("base64url") }, format: "jwk" });
+    return nodeVerify(null, input, edKey, b64d(sig.ed25519 as string));
   } catch {
     return false;
   }
