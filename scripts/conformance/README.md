@@ -68,6 +68,10 @@ Test file: [`rcan-conformance-v1.2.json`](./rcan-conformance-v1.2.json) → `lev
 python3 scripts/conformance/check_l1.py --host 127.0.0.1 --port 8080
 ```
 
+Exit codes: `0` every check passed, `1` a check failed, `2` nothing failed but some
+checks were skipped (for example an endpoint was unreachable). A skipped check is not a
+pass: the report says INCOMPLETE, not CONFORMANT.
+
 Options:
 
 | Flag | Default | Description |
