@@ -92,3 +92,8 @@
 # Short link for people arriving from the Bounded Embodiment talk
 /bounded-embodiment           /#bounded-embodiment                         302
 /bounded-embodiment/          /#bounded-embodiment                         302
+
+# Robot registry pages moved to robotregistryfoundation.org (#243, supersedes #245 temp 302 once RRF#147 deploys)
+/r/:rrn                       https://robotregistryfoundation.org/r/:rrn          301
+/r/:rrn/                      https://robotregistryfoundation.org/r/:rrn          301
+/registry/RRN-*               https://robotregistryfoundation.org/r/RRN-:splat    301
