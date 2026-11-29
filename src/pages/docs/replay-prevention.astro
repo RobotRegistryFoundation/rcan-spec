@@ -30,7 +30,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
         <li>Default <code>replay_window_s</code>: <strong>30 seconds</strong></li>
         <li>Configurable range: 5–300 seconds (via <code>security.replay_window_s</code>)</li>
         <li>For <strong>non-ESTOP SAFETY messages (type 6, e.g. RESUME / ESTOP_CLEAR)</strong>: window MUST NOT exceed <strong>10 seconds</strong></li>
-        <li>Clock drift tolerance: ±5s (enforced by §5.6 / §8.4 time sync requirement); <strong>ESTOP is never rejected for staleness or unsynchronized clocks</strong> (see ESTOP Safety Invariant below)</li>
+        <li>Clock drift tolerance: ±5s (enforced by the §5.6 time sync requirement); <strong>ESTOP is never rejected for staleness or unsynchronized clocks</strong> (see ESTOP Safety Invariant below)</li>
       </ul>
 
       <h3>2. msg_id Seen-Set (Sliding Window)</h3>
@@ -120,7 +120,7 @@ except ReplayAttackError as e:
     <section>
       <h2>See Also</h2>
       <ul>
-        <li><a href="/docs/safety/#time-sync">§8.4 Time Synchronization</a> — required for accurate timestamp comparison</li>
+        <li><a href="/docs/safety/#time-sync">§5.6 Time Synchronization</a> — required for accurate timestamp comparison</li>
         <li><a href="/docs/qos/">QoS &amp; Delivery Guarantees</a> — interaction between replay prevention and QoS retry</li>
         <li><a href="/docs/messages/#version-compatibility">§3.5 Version Compatibility</a> — version check runs before replay checking</li>
         <li><a href="/docs/error-codes/">Error Codes</a> — REPLAY_DETECTED, MESSAGE_STALE</li>

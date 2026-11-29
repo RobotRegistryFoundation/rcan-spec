@@ -35,7 +35,7 @@ Both `rcan-py` and `rcan-ts` SDKs **MUST** use these exact values.
 | 24 | SUBSCRIBE | Fleet & telemetry | §20 | any → robot | v1.5 |
 | 25 | UNSUBSCRIBE | Fleet & telemetry | §20 | any → robot | v1.5 |
 | 26 | FAULT_REPORT | Diagnostics | §16 | robot → operator | v1.5 |
-| 27 | KEY_ROTATION | Diagnostics | §8.6 | broadcast | v1.5 |
+| 27 | KEY_ROTATION | Diagnostics | §5.8 | broadcast | v1.5 |
 | 28 | COMMAND_COMMIT | Diagnostics | §5.3 | bidirectional | v1.5 |
 | 29 | SENSOR_DATA | Sensor & training | §20 | robot → subscriber | v1.5 |
 | 30 | TRAINING_CONSENT_REQUEST | Sensor & training | §17 | operator → owner | v1.5 |

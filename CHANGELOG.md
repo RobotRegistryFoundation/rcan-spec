@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-### Added: §8.6 domain proof and validity of signed records (#241)
+### Added: §5.8 (formerly §8.6) domain proof and validity of signed records (#241)
 - `src/pages/docs/key-rotation.astro`: optional `domain_proof` member on Ed25519 keys in
   `rcan-keys.json` (Ed25519 over `rcan-keys domain-proof/1 domain=<host> kid=<thumbprint>`),
   so a verifier can tell a key's holder chose to publish it on that domain. Readers that do
