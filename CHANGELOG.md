@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-### Added: §8.6 domain proof and validity of signed records (proposed, #241)
+### Added: §8.6 domain proof and validity of signed records (#241)
 - `src/pages/docs/key-rotation.astro`: optional `domain_proof` member on Ed25519 keys in
   `rcan-keys.json` (Ed25519 over `rcan-keys domain-proof/1 domain=<host> kid=<thumbprint>`),
   so a verifier can tell a key's holder chose to publish it on that domain. Readers that do
@@ -11,6 +11,12 @@
   valid when the record was signed; reject at or after `revoked_at`), and note that a key
   set may carry Bounded Embodiment `key-0.1` entries.
 - Additive and optional; no change to how live messages are verified.
+
+### Added: `cell-passport` audit-bundle artifact type (#244)
+- Adds `cell-passport` to the `artifact_type` enum in `schemas/audit-bundle-v1.json`
+  and to the registry table in `spec/audit-bundle-v1.md` (audit bundle v1.1, additive).
+  A cell passport is the signed record of one robot cell as commissioned, chained
+  across later changes of limits. Normative; accepted 2026-11-29 by the maintainer.
 
 ### Fixed: the rcan.dev root node now publishes its public key
 - `/.well-known/rcan-node.json` served `public_key: null`, so SDK `NodeClient`
