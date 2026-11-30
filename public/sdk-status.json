@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-30T18:04:20Z",
+  "updated": "2026-11-30T23:54:25Z",
   "spec_version": "3.2",
   "sdks": {
     "rcan-py": {
@@ -8,7 +8,7 @@
       "pypi": "https://pypi.org/project/rcan/"
     },
     "rcan-ts": {
-      "version": "3.4.2",
+      "version": "3.7.0",
       "status": "pass",
       "npm": "https://www.npmjs.com/package/rcan-ts"
     }
