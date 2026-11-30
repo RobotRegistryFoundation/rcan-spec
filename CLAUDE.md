@@ -1,138 +1,36 @@
-# CLAUDE.md — rcan-spec Development Guide
+# CLAUDE.md — rcan-spec
 
-> **Agent context file.** Read this before making any changes.
+The official specification for the RCAN (Robot Communication and Addressing Network) protocol. Astro static site published at **rcan.dev** via Cloudflare Pages. This spec is the primary compliance reference for every ecosystem repo, so changes here ripple outward.
 
-## What Is rcan-spec?
+**Branch is `master`, not `main`.** Version format `vMAJOR.MINOR.PATCH`. For the current version read `public/sdk-status.json` (`spec_version`) — don't trust a number written into this file.
 
-The official specification for the RCAN (Robot Communication and Addressing Network) protocol. Published at **rcan.dev** via Cloudflare Pages. Astro-based static site.
+## Styling rules
 
-**Current version**: v3.2 | **Repo**: RobotRegistryFoundation/rcan-spec | **Branch**: master
+**Tailwind exclusively — no inline `style=` attributes.**
 
-Version format: `vMAJOR.MINOR.PATCH` — this is the primary compliance reference for all ecosystem repos.
+- Backgrounds `bg-bg`, `bg-bg-card`, `bg-bg-alt` · text `text-text`, `text-text-muted`, `text-text-faint`, `text-accent` · borders `border-border` · accent `bg-accent/10`, `border-accent/20`
+- Status badges — stable: `bg-green-500/10 text-green-400 border-green-500/20` · draft: `bg-amber-500/10 text-amber-400 border-amber-500/20` · latest version: `bg-accent/15 text-accent border-accent/30`
+- Code blocks always go through `<CodeWindow code={...} language="json|yaml|python" title="..." />` — never a raw `<pre>`.
 
-## Repository Layout
+## Section pages
 
-```
-rcan-spec/
-├── src/
-│   ├── pages/
-│   │   ├── spec/
-│   │   │   ├── index.astro          # Monolithic spec (all sections inline) — 1042 lines
-│   │   │   ├── section-1.astro      # §1 Robot URI (RURI) — dedicated page
-│   │   │   ├── section-2.astro      # §2 Role-Based Access Control
-│   │   │   ├── ... (§3–§21)
-│   │   │   ├── v1.0.astro           # Version snapshot
-│   │   │   ├── v1.1.astro
-│   │   │   ├── v1.2.astro
-│   │   │   ├── v1.3.astro
-│   │   │   └── v1.4.astro           # Created for v1.4 release
-│   │   ├── conformance/index.astro  # L1–L4 conformance test tables
-│   │   ├── implementations/         # Known implementations (OpenCastor, rcan-py, rcan-ts)
-│   │   ├── federation/              # Federation protocol docs
-│   │   ├── pricing/                 # RRN registration tiers
-│   │   ├── about.astro              # About + version timeline
-│   │   └── changelog.astro          # Full version changelog
-│   ├── layouts/
-│   │   ├── BaseLayout.astro         # Site-wide layout (nav, footer)
-│   │   └── DocsLayout.astro         # Docs pages layout (sidebar, breadcrumb)
-│   └── components/
-│       └── CodeWindow.astro         # Syntax-highlighted code block
-├── public/
-│   └── sdk-status.json             # SDK version badges (auto-updated by CI)
-├── tests/
-│   └── functions.test.ts           # Vitest unit tests (101 tests)
-└── VERSIONING.md                    # How spec versions work
-```
+`src/pages/spec/index.astro` is the **monolithic** spec with every section inline; `section-N.astro` files are the dedicated per-section pages. Both exist and must stay consistent.
 
-## Spec Version Conventions
+New section pages follow the established structure — breadcrumb, header with title + status badge + version + back link, overview paragraph, content, prev/next nav. **Copy `section-19.astro`, `section-20.astro`, or `section-21.astro` rather than working from a description** — they are the reference implementations.
 
-| Version | What's included | Status |
-|---|---|---|
-| v1.0 | RURI, RBAC, Message Format, Discovery, Auth | Archive |
-| v1.1 | + ConfidenceGate (§7), Ed25519 signing (§9), offline fallback | Archive |
-| v1.2 | + AuditChain (§16), HiTL (§8), federation (§12), §17–§20, Appendix B | Archive |
-| v1.3 | + §21 Registry Integration, structured URI RRN, L4 conformance | Archive |
-| v1.7 | + `contribute` scope (level 2.5), CONTRIBUTE_REQUEST/RESULT/CANCEL message types, credit/reputation tiers, fleet coordination protocol, NPU `npu`/`tops` TXT fields in §4, safety invariants for idle compute | Draft |
-| v1.4 | + §1–§16 dedicated section pages (full content, replaces stubs) | Archive |
-| v1.5 | + VERSION_NEGOTIATION, REPLAY_PREVENTION, CLOCK_SYNC, QOS_DELIVERY, KEY_ROTATION, CONSENT_WIRE, FLEET_BROADCAST, OBSERVER_MODE, PHYSICAL_PRESENCE, FAULT_REPORTING, AUDIT_EXPORT | Archive |
-| v1.6 | + FEDERATED_CONSENT, CONSTRAINED_TRANSPORT, MULTIMODAL_PAYLOADS, IDENTITY_LOA | Archive |
-| v1.6.1 | Patch: HMAC verification fix, LoA enforcement, security hardening | Archive |
-| v3.0 | Major: FRIA compliance, SafetyBenchmark, rcan-py 2.0 SDK alignment | Archive |
-| v3.2 | Multi-runtime agent declaration (agent.runtimes[]), profile freeze decisions, hybrid-ed25519-mldsa65-2026 crypto profile | **Current** |
+## Bumping a spec version — the 7 files that must all change
 
-## Styling Rules
-
-**Use Tailwind CSS exclusively — NO inline `style=` attributes.**
-
-Custom tokens:
-- Backgrounds: `bg-bg`, `bg-bg-card`, `bg-bg-alt`
-- Text: `text-text`, `text-text-muted`, `text-text-faint`, `text-accent`
-- Borders: `border-border`
-- Accent: `text-accent`, `bg-accent/10`, `border-accent/20`
-
-Status badges:
-- Stable: `bg-green-500/10 text-green-400 border-green-500/20`
-- Draft: `bg-amber-500/10 text-amber-400 border-amber-500/20`
-- Latest version: `bg-accent/15 text-accent border-accent/30`
-
-Code blocks: always use `<CodeWindow code={...} language="json|yaml|python" title="..." />`
-
-## Section Page Pattern
-
-All section pages (§1–§21) should follow this structure:
-```
----
-import DocsLayout from '../../layouts/DocsLayout.astro';
-import CodeWindow from '../../components/CodeWindow.astro';
-const myCode = `...`;
----
-<DocsLayout title="§N Section Title" description="...">
-  <div class="max-w-3xl mx-auto">
-    <!-- Breadcrumb -->
-    <!-- Header with title + status badge + version + back link -->
-    <!-- Overview paragraph -->
-    <!-- Content sections: tables, code windows, conformance requirements -->
-    <!-- Prev/Next navigation -->
-  </div>
-</DocsLayout>
-```
-
-Rich examples: see `section-19.astro`, `section-20.astro`, `section-21.astro`.
-
-## Building & Testing
-
-```bash
-npm run build        # Astro build — must produce 55+ pages cleanly
-npx vitest run tests/functions.test.ts   # 101 unit tests — all must pass
-```
-
-Always run both before committing.
-
-## Key Files to Update When Bumping Spec Version
-
-1. `src/pages/changelog.astro` — add new version entry at top of `versions` array
-2. `src/pages/about.astro` — add to versions timeline array
+1. `src/pages/changelog.astro` — new entry at the top of the `versions` array
+2. `src/pages/about.astro` — add to the versions timeline array
 3. `src/pages/spec/index.astro` — update `<DocsLayout title="Specification vX.Y.Z">`
-4. `src/pages/spec/vX.Y.astro` — create new snapshot page (GAPs 1–18 are in the spec)
-5. `public/sdk-status.json` — update `spec_version` field and `updated` timestamp
+4. `src/pages/spec/vX.Y.astro` — create the snapshot page
+5. `public/sdk-status.json` — update `spec_version` and `updated`
 6. `src/pages/implementations/index.astro` — update OpenCastor + rcan-py version badges
-7. `src/pages/conformance/index.astro` — update description and badge block if new L-level added
+7. `src/pages/conformance/index.astro` — update the description, and the badge block if a new L-level was added
 
-## sdk-status.json
+Miss one and the site ships inconsistent version claims. The per-version content history lives in `changelog.astro` and `VERSIONING.md` — read those rather than duplicating the table here.
 
-Updated by CI (or manually):
-```json
-{
-  "updated": "2026-04-13T00:00:00Z",
-  "spec_version": "3.0",
-  "sdks": {
-    "rcan-py": { "version": "2.0.0", "status": "pass", "pypi": "..." },
-    "rcan-ts": { "version": "1.3.0", "status": "pass", "npm": "..." }
-  }
-}
-```
-
-## Conformance Levels
+## Conformance levels (domain glossary)
 
 | Level | Label | Key requirement |
 |---|---|---|
@@ -141,15 +39,14 @@ Updated by CI (or manually):
 | L3 | Federated | L2 + commitment chain, cross-registry discovery, capability advertisement |
 | L4 | Registry | L3 + REGISTRY_REGISTER/RESOLVE roundtrip, RRN validation (both formats) |
 
-Legend in conformance table: ✅ = must succeed | ❌ = must reject (error path IS correct behaviour, ❌ ≠ failing test)
+**In the conformance tables, ❌ means "must reject" — the error path IS the correct behaviour.** ❌ is not a failing test; don't "fix" it.
 
-## Push Workflow
+## Before pushing
 
-Branch: `master` (not `main`). Always:
 ```bash
 git pull --rebase origin master
-npm run build       # clean build
-npx vitest run tests/functions.test.ts
-git add -A && git commit -m "..."
-git push origin master
+npm run build                             # Astro build must be clean
+npx vitest run tests/functions.test.ts    # all must pass
 ```
+
+Run both every time — a broken build here breaks the published spec.
