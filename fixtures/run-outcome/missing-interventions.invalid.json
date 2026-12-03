@@ -1,0 +1,27 @@
+{
+  "type": "run_outcome",
+  "ruri": "rcan://robotregistryfoundation.org/example/so-arm101/bench",
+  "task": "seat-keyed-part",
+  "acceptance": {
+    "method": "sensor",
+    "by": "fixture-end-switch"
+  },
+  "seq": 0,
+  "run_id": "run-0001",
+  "config": {
+    "manifest_sha256": "sha256:2c29eef501aa6537bcc6ac9f5195a23a53791a12252869e1d9d0fbd05adea15c"
+  },
+  "started_at": 1764720000000,
+  "ended_at": 1764721200000,
+  "attempts": 20,
+  "accepted_completions": 19,
+  "resets": 1,
+  "gate": {
+    "allow": 40,
+    "clamp": 0,
+    "reject": 2,
+    "stop": 0
+  },
+  "prev": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "hash": "sha256:d7f9ce269bca23cd780e9e17b175b67e8a07234c31935e69063251b28cc03979"
+}
