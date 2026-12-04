@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rcan.dev/schemas/run-outcome.json",
+  "title": "RCAN run_outcome record (informative, draft v0.1)",
+  "description": "One record per run of a task: how the work went, as distinct from what the gate allowed (gate_decision, Appendix C.6). Carries the counts a buyer needs to compute time per accepted completion with attempts, resets and human help included. Records form an append-only chain: prev is the hash of the previous run_outcome record, hash is sha256 over the canonical JSON (spec/audit-bundle-v1.md rules) of this record with the hash member removed. The first record's prev is sha256: followed by 64 zeros. Invariants a schema cannot express are listed in spec/run-outcome-v0.1.md section 4.",
+  "type": "object",
+  "required": ["type", "seq", "run_id", "ruri", "task", "config", "started_at", "ended_at", "attempts", "accepted_completions", "acceptance", "resets", "interventions", "prev", "hash"],
+  "additionalProperties": false,
+  "properties": {
+    "type": { "const": "run_outcome" },
+    "seq": { "type": "integer", "minimum": 0, "description": "Monotonic sequence number, contiguous within one chain." },
+    "run_id": { "type": "string", "minLength": 1, "description": "Identifier of the run, unique within the chain." },
+    "ruri": { "type": "string", "minLength": 1, "description": "The robot that did the work (RURI, section 3)." },
+    "task": { "type": "string", "minLength": 1, "description": "Identifier of the task as the operator declares it (e.g. seat-keyed-part). Runs are only comparable within one task." },
+    "config": {
+      "type": "object",
+      "required": ["manifest_sha256"],
+      "additionalProperties": false,
+      "description": "The configuration the run was done under, so a run can be tied to the change that preceded it.",
+      "properties": {
+        "manifest_sha256": { "$ref": "#/$defs/sha256", "description": "Hash of the signed robot manifest (e.g. ROBOT.md) in force for the whole run." },
+        "envelope": { "$ref": "#/$defs/sha256", "description": "Hash of the Appendix C envelope in force, if one is declared." },
+        "change_ref": { "type": "string", "minLength": 1, "description": "Reference to the last change record before the run, if the implementation keeps change records." }
+      }
+    },
+    "started_at": { "type": "integer", "minimum": 0, "description": "Unix epoch milliseconds when the run started." },
+    "ended_at": { "type": "integer", "minimum": 0, "description": "Unix epoch milliseconds when the run ended. Not before started_at." },
+    "attempts": { "type": "integer", "minimum": 0, "description": "Attempts at the task in this run, successful or not." },
+    "accepted_completions": { "type": "integer", "minimum": 0, "description": "Attempts whose result was accepted by the method in acceptance. Not more than attempts." },
+    "acceptance": {
+      "type": "object",
+      "required": ["method"],
+      "additionalProperties": false,
+      "description": "How a completion was judged accepted. A completion the robot reports about itself is weaker evidence than one a sensor, person or customer confirms; the method says which.",
+      "properties": {
+        "method": { "type": "string", "enum": ["sensor", "person", "customer", "self_report"] },
+        "by": { "type": "string", "minLength": 1, "description": "The sensor, person (section 2 principal) or customer that judged." }
+      }
+    },
+    "resets": { "type": "integer", "minimum": 0, "description": "Times the task was reset (part, fixture or scene put back) so the robot could try again." },
+    "interventions": {
+      "type": "object",
+      "required": ["count", "seconds"],
+      "additionalProperties": false,
+      "description": "Times a person acted on the robot, the task or the scene so the run could continue, and the total time they spent. Supervision without acting is not an intervention; see supervised_s.",
+      "properties": {
+        "count": { "type": "integer", "minimum": 0 },
+        "seconds": { "type": "number", "minimum": 0 }
+      }
+    },
+    "supervised_s": { "type": "number", "minimum": 0, "description": "Optional. Seconds a person was required to watch the run without acting." },
+    "downtime_s": { "type": "number", "minimum": 0, "description": "Optional. Seconds inside the run when the robot could not work (fault, stop, waiting for a part)." },
+    "gate": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional. Counts of gate decisions (Appendix C.6) during the run, and the hashes of the first and last gate_decision records, which tie this record to that chain.",
+      "properties": {
+        "allow": { "type": "integer", "minimum": 0 },
+        "clamp": { "type": "integer", "minimum": 0 },
+        "reject": { "type": "integer", "minimum": 0 },
+        "stop": { "type": "integer", "minimum": 0 },
+        "first": { "$ref": "#/$defs/sha256" },
+        "last": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "note": { "type": "string", "description": "Optional free text from the operator." },
+    "prev": { "$ref": "#/$defs/sha256" },
+    "hash": { "$ref": "#/$defs/sha256" }
+  },
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+  }
+}
