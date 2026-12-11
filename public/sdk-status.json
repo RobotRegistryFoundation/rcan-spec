@@ -1,9 +1,9 @@
 {
-  "updated": "2026-12-11T06:05:11Z",
+  "updated": "2026-12-11T13:14:22Z",
   "spec_version": "3.2",
   "sdks": {
     "rcan-py": {
-      "version": "3.10.0",
+      "version": "3.11.0",
       "status": "pass",
       "pypi": "https://pypi.org/project/rcan/"
     },
