@@ -140,7 +140,7 @@ EO 14028 (May 2021) and the subsequent NIST guidance (NIST SP 800-218 Secure Sof
 
 RCAN's SECURITY.md vulnerability disclosure process is designed to be consistent with CISA Coordinated Vulnerability Disclosure (CVD) guidelines:
 
-- Vulnerability reports accepted via dedicated security contact (security@rcan.dev)
+- Vulnerability reports accepted via dedicated security contact (see [SECURITY.md](../../SECURITY.md))
 - 90-day disclosure timeline with coordinated release option
 - CVE assignment process for confirmed vulnerabilities
 - CISA VDP (Vulnerability Disclosure Policy) platform notification for vulnerabilities affecting deployed federal systems

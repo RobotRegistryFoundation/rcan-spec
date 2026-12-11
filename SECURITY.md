@@ -2,13 +2,12 @@
 
 ## Supported Versions
 
-| Version | Status | Supported Until |
-|---------|--------|-----------------|
-| v1.2.x (current) | ✅ Active | Until v1.4 released |
-| v1.1.x | 🔶 Security fixes only | 2026-12-31 |
-| v1.0.x and earlier | ❌ End of life | — |
+| Version | Status |
+|---------|--------|
+| v3.2.x (current; latest release v3.2.3) | Supported. Fixes land in the next v3.2 patch or the next minor release. |
+| v2.x and v1.x | Not maintained. No fixes are backported. |
 
-Security fixes are backported to the current stable version and the previous minor version for a minimum of 12 months.
+There is one maintainer, so only the current version receives fixes.
 
 ## Reporting a Vulnerability
 
@@ -17,7 +16,7 @@ Security fixes are backported to the current stable version and the previous min
 Report privately via one of the following:
 
 - **GitHub Security Advisories** (preferred): [github.com/RobotRegistryFoundation/rcan-spec/security/advisories/new](https://github.com/RobotRegistryFoundation/rcan-spec/security/advisories/new)
-- **Email**: security@continuon.ai — encrypt with PGP if the report contains sensitive detail (public key at rcan.dev/security.asc)
+- **Email**: craigm26@gmail.com, the maintainer's address. No PGP key is published; for a report with sensitive detail, use the GitHub advisory form above, which is private.
 
 Include in your report:
 - Spec version and section affected
