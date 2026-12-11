@@ -3,10 +3,14 @@
 RCAN is an open standard stewarded by the
 [Robot Registry Foundation](https://github.com/RobotRegistryFoundation).
 
-- **Normative spec changes** go through the public process described in
-  [`docs/governance/robot-registry-foundation.md`](docs/governance/robot-registry-foundation.md):
-  open an issue (label `spec-change` for normative changes, `discussion` for
-  exploratory ideas), allow the public comment period, then PR.
+- **Who decides, and how:** [`GOVERNANCE.md`](GOVERNANCE.md). It describes what
+  operates today (one maintainer, two vacant seats) and how to nominate someone
+  for a seat.
+- **Normative spec changes:** open an issue (label `spec-change` for normative
+  changes, `discussion` for exploratory ideas), allow the comment period in
+  GOVERNANCE.md section 3, then PR. The
+  [draft charter](docs/governance/robot-registry-foundation.md) describes a
+  proposed foundation; its review table is a proposal, not the rule in force.
 - **SDKs** live in
   [`rcan-py`](https://github.com/RobotRegistryFoundation/rcan-py) (Python) and
   [`rcan-ts`](https://github.com/RobotRegistryFoundation/rcan-ts) (TypeScript).

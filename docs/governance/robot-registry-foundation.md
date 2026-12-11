@@ -170,6 +170,8 @@ The chair role transitions to the elected board upon formal Foundation incorpora
 
 ## Contribution Process
 
+> **Not in force.** The periods and approval counts below are part of the draft charter. The rules that apply today are in [GOVERNANCE.md](../../GOVERNANCE.md), which says plainly that one maintainer decides while the other seats are vacant.
+
 RCAN is developed in the open. Anyone may propose changes to the specification, registry software, documentation, or tooling.
 
 ### Proposing a Spec Change
