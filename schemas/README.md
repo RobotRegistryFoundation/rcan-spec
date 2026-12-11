@@ -31,6 +31,9 @@ Machine-verifiable [JSON Schema draft-07](https://json-schema.org/specification-
 | `invoke-message.json` | §19 INVOKE message — request execution of a named skill/behavior |
 | `invoke-result.json` | §19 INVOKE_RESULT message — robot response after skill execution |
 | `joint-telemetry.json` | §20 Joint Telemetry object — single snapshot of joint sensor readings |
+| `hitl-thought-preimage.json` | Draft proposal (spec/hitl-approval-assurance-v0.1.md): the object hashed into an AUTHORIZE `thought_id`, with reserved `plan.execute`, `safety.estop_attest`, `trust.promote`, `autonomy.lease` |
+| `hitl-approver.json` | Draft proposal: one `safety.hitl_approvers` entry, with optional `purpose`, `key_storage`, `uv_pub_sha256` |
+| `hitl-presence-heartbeat.json` | Draft proposal (P8): robot-md-pendant `PENDANT_HEARTBEAT` 1.0 with proposed `lease_id` and `seq`, the signed dead-man of an autonomy lease |
 
 ---
 

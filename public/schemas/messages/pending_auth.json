@@ -53,7 +53,7 @@
       "type": "integer",
       "minimum": 1,
       "maximum": 5,
-      "description": "Minimum role_level a human operator must hold to authorise this action."
+      "description": "Minimum role_level (§2) a human operator must hold to authorise this action, in the numbering in force since v2.0: 1 GUEST, 2 OPERATOR, 3 ADMIN, 4 M2M_PEER, 5 CREATOR. Approval of a physical action normally needs 3 (ADMIN; the v1.x OWNER role maps to ADMIN). 4 is M2M_PEER, a machine role, and MUST NOT be used to mean the v1.x OWNER (spec/hitl-approval-assurance-v0.1.md P6)."
     },
     "expires_at_ms": {
       "type": "integer",
@@ -69,6 +69,39 @@
       "type": "string",
       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
       "description": "UUIDv4 uniquely identifying this PENDING_AUTH message."
+    },
+    "model_locality": {
+      "type": "string",
+      "enum": ["robot_host", "operator_device", "local_network", "hosted", "unknown"],
+      "description": "Optional (proposal P4, spec/hitl-approval-assurance-v0.1.md). Where the model named in model_id ran. robot_host: the machine running the RCAN runtime or gate. operator_device: the approving person's own device. local_network: another machine on the robot's local network or private overlay network. hosted: a third-party service reached over the internet. unknown: the runtime cannot tell. Set by the runtime from how it reached the model, not from what the model says about itself."
+    },
+    "provider": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-z0-9][a-z0-9._-]*$",
+      "description": "Optional (proposal P4). Who supplied the model or ran the inference, as a lowercase token, for example 'anthropic', 'openai', 'ollama', 'llama.cpp', 'apple-foundation-models'. Informative; model_id stays the identifier of the model."
+    },
+    "pq_kid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}$",
+      "description": "Optional. Message-signing v1 (spec/message-signing-v1.md): the first 8 lowercase hex characters of SHA-256 over the signer's raw ML-DSA-65 public key. Present on a signed PENDING_AUTH."
+    },
+    "pq_signing_pub": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional. Message-signing v1: the signer's ML-DSA-65 public key, base64. If present it MUST equal the key the receiver resolved or pinned for the robot."
+    },
+    "sig": {
+      "type": "object",
+      "description": "Optional. Message-signing v1 signature over the RCAN canonical JSON of this message with sig removed. Until proposal P0 (spec/hitl-approval-assurance-v0.1.md) the schema rejected a signed PENDING_AUTH.",
+      "required": ["ml_dsa", "ed25519", "ed25519_pub"],
+      "additionalProperties": false,
+      "properties": {
+        "ml_dsa": { "type": "string", "minLength": 1 },
+        "ed25519": { "type": "string", "minLength": 1 },
+        "ed25519_pub": { "type": "string", "minLength": 1 }
+      }
     }
   },
   "examples": [

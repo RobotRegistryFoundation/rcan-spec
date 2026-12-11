@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rcan.dev/schemas/hitl-thought-preimage.json",
+  "title": "HiTL thought_id preimage (draft v0.1)",
+  "description": "Draft proposal (spec/hitl-approval-assurance-v0.1.md). The object whose RCAN canonical JSON (RFC 8785 for the values used here) is hashed to make the thought_id an AUTHORIZE (type 45) carries: thought_id = 'invoke-sha256:' + hex(SHA-256(canonical JSON of this object)). The gate computes it from its own stored pending item, never from values the client sends. Any tool_name may be used; the names below are reserved conventions with fixed tool_args (P2, P5, P7). Absent tool_args hash as {}.",
+  "type": "object",
+  "required": ["msg_id", "ruri", "scope", "tool_name", "tool_args"],
+  "additionalProperties": false,
+  "properties": {
+    "msg_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "The message_id of the PENDING_AUTH (or INVOKE) being approved. It doubles as the gate's single-use nonce."
+    },
+    "ruri": { "type": "string", "pattern": "^rcan://", "description": "The robot's RURI (§3)." },
+    "scope": { "type": "string", "minLength": 1, "description": "The COMMAND scope of the action." },
+    "tool_name": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "tool_args": { "type": "object" }
+  },
+  "$defs": {
+    "sha256_hex": { "type": "string", "pattern": "^(sha256:)?[0-9a-f]{64}$" },
+    "uuid": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "tier": {
+      "type": "string",
+      "pattern": "^L[0-9]+(_[A-Z][A-Z0-9_]*)?$",
+      "description": "A trust tier of the gate's ladder, written L<n> with an optional name, for example L0_OBSERVE, L1_ATOMIC_ASSIST, L2_SUPERVISED_CHAIN. Higher n is more autonomy."
+    },
+    "ed25519_pub_b64": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$",
+      "description": "A raw 32-byte Ed25519 public key, standard base64 with padding."
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "tool_name": { "const": "plan.execute" } } },
+      "then": {
+        "properties": {
+          "scope": { "const": "control" },
+          "tool_args": {
+            "type": "object",
+            "required": ["plan_hash", "robot_id", "trust_tier", "robot_md_sha256", "envelope_sha256", "estop_attest_id"],
+            "additionalProperties": false,
+            "properties": {
+              "plan_hash": { "$ref": "#/$defs/sha256_hex", "description": "SHA-256 of the exact plan bytes the gate checked and stores." },
+              "robot_id": { "type": "string", "minLength": 1, "description": "The gate's robot identifier, an RRN where the robot is registered." },
+              "trust_tier": { "$ref": "#/$defs/tier", "description": "The tier in force when the gate issued the pending item." },
+              "robot_md_sha256": { "$ref": "#/$defs/sha256_hex", "description": "Hash of the signed robot manifest in force." },
+              "envelope_sha256": { "$ref": "#/$defs/sha256_hex", "description": "Hash of the Appendix C envelope in force." },
+              "estop_attest_id": { "oneOf": [{ "$ref": "#/$defs/uuid" }, { "type": "null" }], "description": "message_id of the E-stop attestation (P2) the move relies on, or null at tiers that need none." }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "tool_name": { "const": "safety.estop_attest" } } },
+      "then": {
+        "properties": {
+          "scope": { "const": "safety" },
+          "tool_args": {
+            "type": "object",
+            "required": ["stop_device_id", "statement_version", "auth_qr_session_id"],
+            "additionalProperties": false,
+            "properties": {
+              "stop_device_id": { "type": "string", "minLength": 1, "description": "The id of a hardwired stop device listed in the signed manifest (ROBOT.md safety.estop.devices[].id). hardware_safety.physical_estop stays a boolean." },
+              "statement_version": { "type": "string", "enum": ["1"], "description": "Version of the exact statement shown and signed (spec P2, section 3.2)." },
+              "auth_qr_session_id": { "type": ["string", "null"], "minLength": 1, "description": "Single-use session the robot displayed and the approving device scanned (presence at the robot), or null when none was used." }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "tool_name": { "const": "trust.promote" } } },
+      "then": {
+        "properties": {
+          "scope": { "const": "admin" },
+          "tool_args": {
+            "type": "object",
+            "required": ["robot_id", "from_tier", "to_tier", "arm", "evidence_audit_hashes", "estop_attest_id", "auth_qr_session_id"],
+            "additionalProperties": false,
+            "properties": {
+              "robot_id": { "type": "string", "minLength": 1 },
+              "from_tier": { "$ref": "#/$defs/tier" },
+              "to_tier": { "$ref": "#/$defs/tier" },
+              "arm": { "type": "boolean", "description": "true when the same approval also arms the motors." },
+              "evidence_audit_hashes": {
+                "type": "array",
+                "items": { "$ref": "#/$defs/sha256_hex" },
+                "uniqueItems": true,
+                "description": "Hashes of the gate's own audit records (for example Appendix C.6 gate_decision records) that justify the promotion. Recorded by the gate from its own receipts, never supplied by a client."
+              },
+              "estop_attest_id": { "oneOf": [{ "$ref": "#/$defs/uuid" }, { "type": "null" }] },
+              "auth_qr_session_id": { "type": ["string", "null"], "minLength": 1 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "tool_name": { "const": "autonomy.lease" } } },
+      "then": {
+        "properties": {
+          "scope": { "const": "admin" },
+          "tool_args": {
+            "type": "object",
+            "required": [
+              "robot_id", "from_tier", "to_tier", "robot_md_sha256", "envelope_sha256", "frozen_skill_hashes",
+              "lease_minutes", "heartbeat_timeout_s", "heartbeat_ed25519_pub", "heartbeat_device_id",
+              "approver_principal_id", "estop_attest_id", "evidence_audit_hashes"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "robot_id": { "type": "string", "minLength": 1, "description": "The gate's robot identifier, an RRN where the robot is registered." },
+              "from_tier": { "$ref": "#/$defs/tier", "description": "The tier in force when the gate issued the pending item: the supervised tier just below the autonomous one." },
+              "to_tier": { "$ref": "#/$defs/tier", "description": "The autonomous tier the lease grants, one above from_tier (P5 rule 1)." },
+              "robot_md_sha256": { "$ref": "#/$defs/sha256_hex", "description": "Hash of the signed robot manifest in force. The lease ends if it changes." },
+              "envelope_sha256": { "$ref": "#/$defs/sha256_hex", "description": "Hash of the Appendix C envelope in force. A gate never offers a lease without one. The lease ends if it changes." },
+              "frozen_skill_hashes": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": { "$ref": "#/$defs/sha256_hex" },
+                "description": "SHA-256 of each frozen skill file the lease allows, bare lowercase hex, sorted ascending. A move outside this set is refused, never added."
+              },
+              "lease_minutes": { "type": "integer", "minimum": 1, "maximum": 240, "description": "Lease length in minutes. Default 60, ceiling 240 (4 h). A gate may set a lower ceiling, never a higher one." },
+              "heartbeat_timeout_s": { "type": "integer", "minimum": 10, "maximum": 60, "description": "Dead-man window: with no valid presence heartbeat (P8) for this long, the lease ends with a fault. Default 30." },
+              "heartbeat_ed25519_pub": { "$ref": "#/$defs/ed25519_pub_b64", "description": "Public half of the per-lease session key the approver's device signs presence heartbeats with (P8). Never the approver key." },
+              "heartbeat_device_id": { "type": "string", "minLength": 1, "maxLength": 96, "description": "The device that sends presence heartbeats; equals their pendant_id." },
+              "approver_principal_id": { "type": "string", "minLength": 1, "description": "The approver who must sign the AUTHORIZE, pinned in safety.hitl_approvers." },
+              "estop_attest_id": { "$ref": "#/$defs/uuid", "description": "message_id of the current E-stop attestation (P2). A lease always needs one." },
+              "evidence_audit_hashes": {
+                "type": "array",
+                "items": { "$ref": "#/$defs/sha256_hex" },
+                "uniqueItems": true,
+                "description": "Hashes of the gate's own audit records that earned the supervised tier (P5 rule 2). Recorded by the gate, never supplied by a client."
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
