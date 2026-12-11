@@ -37,7 +37,7 @@
       "type": "integer",
       "minimum": 1,
       "maximum": 5,
-      "description": "Authorisation level of the principal. 1 = observer, 2 = operator, 3 = supervisor, 4 = admin, 5 = safety-override."
+      "description": "Authorisation level of the principal (§2), in the numbering in force since v2.0: 1 = GUEST, 2 = OPERATOR, 3 = ADMIN (v1.x OWNER maps here), 4 = M2M_PEER, 5 = CREATOR. The earlier wording here (3 = supervisor, 4 = admin, 5 = safety-override) matched neither v1.x nor v2 and is replaced (spec/hitl-approval-assurance-v0.1.md P6)."
     },
     "scope": {
       "type": "string",

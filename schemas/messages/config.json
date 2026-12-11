@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://rcan.dev/schemas/messages/config.json",
   "title": "CONFIG Message",
-  "description": "RCAN message type 5. Applies a partial configuration update (JSON Merge Patch, RFC 7396) to a robot's live .rcan.yaml parameters. Requires role_level >= 4 (admin).",
+  "description": "RCAN message type 5. Applies a partial configuration update (JSON Merge Patch, RFC 7396) to a robot's live .rcan.yaml parameters. Requires role_level >= 3 (ADMIN in the §2 numbering in force since v2.0; v1.x OWNER = 4 maps to ADMIN = 3).",
   "type": "object",
   "required": [
     "message_type",
@@ -28,7 +28,7 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 128,
-      "description": "Identity of the sender. Must hold role_level >= 4."
+      "description": "Identity of the sender. Must hold role_level >= 3 (ADMIN, §2 since v2.0)."
     },
     "role_level": {
       "type": "integer",

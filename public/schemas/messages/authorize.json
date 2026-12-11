@@ -50,6 +50,76 @@
       "type": "string",
       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
       "description": "UUIDv4 uniquely identifying this AUTHORIZE message."
+    },
+    "pq_kid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}$",
+      "description": "Optional. Message-signing v1 (spec/message-signing-v1.md): the first 8 lowercase hex characters of SHA-256 over the signer's raw ML-DSA-65 public key. Present on a signed AUTHORIZE. Not an identity on its own: a verifier identifies the approver by the keys pinned for it (spec/hitl-approval-assurance-v0.1.md P3)."
+    },
+    "pq_signing_pub": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional. Message-signing v1: the signer's ML-DSA-65 public key, base64. If present it MUST equal the key the verifier resolved or pinned for this approver."
+    },
+    "sig": {
+      "$ref": "#/definitions/message_signature_v1"
+    },
+    "assurance": {
+      "$ref": "#/definitions/assurance"
+    }
+  },
+  "definitions": {
+    "message_signature_v1": {
+      "type": "object",
+      "description": "Optional. Message-signing v1 signature over the RCAN canonical JSON of this message with sig removed. Both halves are required. A signed AUTHORIZE carries pq_kid and sig; until this proposal (spec/hitl-approval-assurance-v0.1.md P0) the schema rejected those members.",
+      "required": ["ml_dsa", "ed25519", "ed25519_pub"],
+      "additionalProperties": false,
+      "properties": {
+        "ml_dsa": { "type": "string", "minLength": 1, "description": "ML-DSA-65 signature (FIPS 204, pure mode, empty context), base64." },
+        "ed25519": { "type": "string", "minLength": 1, "description": "Ed25519 signature (RFC 8032), base64." },
+        "ed25519_pub": { "type": "string", "minLength": 1, "description": "The signer's 32-byte Ed25519 public key, base64. MUST equal the Ed25519 key pinned for the approver." }
+      }
+    },
+    "assurance": {
+      "type": "object",
+      "description": "Optional (proposal P1, spec/hitl-approval-assurance-v0.1.md). What the approving device says it checked before signing. Everything except uv_sig is a claim by the signer, not evidence: a verifier MUST NOT accept an approval it would otherwise refuse because of these claims, and MAY refuse an approval whose claims fall below its policy or contradict the approver's pinned entry. uv_sig is evidence only when its key is pinned in the approver's entry (uv_pub_sha256).",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "factors": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "enum": ["possession", "knowledge", "inherence", "gesture", "proximity"] },
+          "description": "Factors the device used for this approval. possession: a key held only on this device. knowledge: a passcode or PIN. inherence: a biometric match. gesture: a deliberate physical act on the approval screen, such as a press held for at least 500 ms. proximity: a single-use code shown at the robot was scanned for this session."
+        },
+        "user_verification": {
+          "type": "string",
+          "enum": ["biometric", "passcode", "biometric_or_passcode", "none"],
+          "description": "How the device verified the user before releasing the key. biometric means no passcode fallback was allowed."
+        },
+        "key_storage": {
+          "$ref": "#/definitions/key_storage"
+        },
+        "uv_sig": {
+          "type": "object",
+          "description": "Version 2 hardening, not required by anyone today. An ES256 signature by a hardware-bound P-256 key (for example a Secure Enclave key created with a biometric access control) over the UTF-8 bytes of 'rcan-authorize-uv/1' LF message_id LF thought_id LF decision LF timestamp_ms LF principal_id. The hybrid sig covers this member, so uv_sig binds the same approval. A verifier checks it only against a key whose SHA-256 is pinned as uv_pub_sha256 in the approver's entry; a key carried only in the message is never trusted.",
+          "required": ["alg", "pub", "sig"],
+          "additionalProperties": false,
+          "properties": {
+            "alg": { "type": "string", "const": "ES256" },
+            "pub": { "type": "string", "minLength": 88, "maxLength": 88, "description": "The P-256 public key as an uncompressed SEC1 / X9.63 point (65 bytes), base64." },
+            "sig": { "type": "string", "minLength": 88, "maxLength": 88, "description": "The ECDSA signature as raw r || s (64 bytes, IEEE P1363), base64." }
+          }
+        }
+      }
+    },
+    "key_storage": {
+      "description": "Where the approver's signing key lives. software: an ordinary file or memory key. keychain-biometric-current-set: a device-only OS key store item whose use the OS gates on the currently enrolled biometric (iOS .biometryCurrentSet with WhenPasscodeSetThisDeviceOnly); a software key, not a hardware-bound one. secure-enclave, tpm, hsm, hardware-token: a key that cannot leave that hardware. x- values are private extensions.",
+      "anyOf": [
+        { "type": "string", "enum": ["software", "keychain-biometric-current-set", "secure-enclave", "tpm", "hsm", "hardware-token"] },
+        { "type": "string", "pattern": "^x-[a-z0-9][a-z0-9-]{0,62}$" }
+      ]
     }
   },
   "examples": [
@@ -70,6 +140,20 @@
       "decision": "REJECT",
       "timestamp_ms": 1741100080000,
       "message_id": "5ca3b4c5-d6e7-8901-fabc-012345678901"
+    },
+    {
+      "message_type": 45,
+      "ruri": "rcan://local.rcan/generic/so-arm101/0000000b",
+      "thought_id": "invoke-sha256:eed9ea8d3559d2d6c5f5e9e901e255f3b1179f9d722caf47f276c846b466bbfa",
+      "principal_id": "approver-1",
+      "decision": "APPROVE",
+      "timestamp_ms": 1765400075000,
+      "message_id": "44444444-4444-4444-8444-444444444444",
+      "assurance": {
+        "factors": ["possession", "inherence", "gesture"],
+        "user_verification": "biometric",
+        "key_storage": "keychain-biometric-current-set"
+      }
     }
   ]
 }

@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rcan.dev/schemas/hitl-approver.json",
+  "title": "HiTL approver entry (draft v0.1)",
+  "description": "Draft proposal P3 (spec/hitl-approval-assurance-v0.1.md). One entry of a signed robot manifest's safety.hitl_approvers list: a person's key that may sign AUTHORIZE (type 45) for this robot. The robot owner pins it by signing the manifest. Entries without the optional members are today's format and stay valid. Unknown members are allowed so manifest formats can carry their own.",
+  "type": "object",
+  "required": ["principal_id", "ed25519_pub", "pq_pub_sha256"],
+  "properties": {
+    "principal_id": { "type": "string", "minLength": 1, "maxLength": 128, "description": "Must equal the AUTHORIZE principal_id." },
+    "ed25519_pub": { "type": "string", "pattern": "^[A-Za-z0-9+/]{43}=$", "description": "The approver's 32-byte Ed25519 public key, base64." },
+    "pq_pub_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "Lowercase hex SHA-256 of the approver's raw ML-DSA-65 public key. pq_kid alone (32 bits) is not an identity." },
+    "purpose": {
+      "type": "string",
+      "enum": ["hitl_approver"],
+      "description": "Optional. What this key may sign. hitl_approver: AUTHORIZE messages and nothing else. A verifier MUST NOT accept a key whose purpose is set to anything else as an approver. The same value marks the key in /.well-known/rcan-keys.json (member purpose)."
+    },
+    "key_storage": {
+      "description": "Optional. Where the private key lives, as the owner declares at enrollment. Signed with the manifest, so it is the owner's statement, not a claim made per message. Same vocabulary as AUTHORIZE assurance.key_storage (schemas/messages/authorize.json#/definitions/key_storage).",
+      "anyOf": [
+        { "type": "string", "enum": ["software", "keychain-biometric-current-set", "secure-enclave", "tpm", "hsm", "hardware-token"] },
+        { "type": "string", "pattern": "^x-[a-z0-9][a-z0-9-]{0,62}$" }
+      ]
+    },
+    "uv_pub_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Optional, version 2. Lowercase hex SHA-256 of the 65-byte uncompressed P-256 public key whose ES256 signature appears as AUTHORIZE assurance.uv_sig. When set, a verifier MAY require uv_sig from this approver."
+    }
+  },
+  "$defs": {
+    "rcan_keys_entry_purpose": {
+      "description": "The optional member a /.well-known/rcan-keys.json key entry carries to mark an approver key, so a key published for approvals is not accepted for robot or registry signatures, and the reverse.",
+      "type": "object",
+      "properties": { "purpose": { "type": "string", "enum": ["hitl_approver"] } }
+    }
+  }
+}
