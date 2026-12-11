@@ -63,7 +63,7 @@
             "required": ["stop_device_id", "statement_version", "auth_qr_session_id"],
             "additionalProperties": false,
             "properties": {
-              "stop_device_id": { "type": "string", "minLength": 1, "description": "The hardwired stop's id from the manifest (hardware_safety.physical_estop)." },
+              "stop_device_id": { "type": "string", "minLength": 1, "description": "The id of a hardwired stop device listed in the signed manifest (ROBOT.md safety.estop.devices[].id). hardware_safety.physical_estop stays a boolean." },
               "statement_version": { "type": "string", "enum": ["1"], "description": "Version of the exact statement shown and signed (spec P2, section 3.2)." },
               "auth_qr_session_id": { "type": ["string", "null"], "minLength": 1, "description": "Single-use session the robot displayed and the approving device scanned (presence at the robot), or null when none was used." }
             }

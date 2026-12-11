@@ -133,14 +133,18 @@ client exists.
 ### P2. `safety.estop_attest`: a signed E-stop statement
 
 Appendix C.5 separates the RCAN stop message from the hardwired stop
-(`hardware_safety.physical_estop`). Gates today accept booleans such as
+(`hardware_safety.physical_estop`, a boolean in `rcan-config.json` and the
+Protocol 66 manifest). Gates today accept booleans such as
 `hardware_estop_verified` for "a person tested the hardwired stop". Anyone,
 including an agent, can send a boolean.
 
 Proposal: a reserved action, approved with an ordinary AUTHORIZE.
 
 - `tool_name`: `safety.estop_attest`; `scope`: `safety`.
-- `tool_args`: `stop_device_id` (from `hardware_safety.physical_estop`),
+- `tool_args`: `stop_device_id` (the id of one hardwired stop device listed in
+  the signed manifest; in a ROBOT.md that is `safety.estop.devices[].id`,
+  next to the existing `safety.estop.hardware` boolean. The device ids are kept
+  out of `hardware_safety.physical_estop` so that member stays a boolean),
   `statement_version`, `auth_qr_session_id` (a single-use code the robot
   displayed and the approving device scanned, or null).
 - The gate issues a PENDING_AUTH for it like any other action, so the nonce,
@@ -184,6 +188,20 @@ The same `purpose` member MAY appear on a `/.well-known/rcan-keys.json` entry
 (key-rotation page), so a key published for approvals is not accepted for robot
 or registry signatures, and the reverse. Revocation uses the existing
 `revoked_at` (or Bounded Embodiment key-0.1 `revoked`).
+
+**Enrollment payload.** A device that makes an approver key hands the cell its
+public half as `rcan-hitl-approver-enrollment/0.1` (usually a QR code):
+`schema`, `ed25519_pub`, `pq_pub_sha256` and/or the full `pq_pub`, optional
+`pq_kid` and `principal_id` (default: the RFC 7638 thumbprint of the Ed25519
+key), `fingerprint`, `purpose` (`hitl_approver`), `key_storage` (vocabulary of
+P1) and `device_label`. `fingerprint` is the lowercase hex SHA-256 of the 32 raw
+Ed25519 public key bytes followed by the 32 bytes of `pq_pub_sha256`. The payload
+is not signed: the person compares the fingerprint the device shows with the one
+the cell shows before the entry is written, and the owner then re-signs the
+manifest. robot-md defines the JSON Schema
+(`https://robotmd.dev/schema/v1/hitl-approver-enrollment.schema.json`) and shared
+vectors (`cli/tests/vectors/approver-enrollment-v0.1.json`); this proposal asks
+RRF to adopt the payload under that name.
 
 Rules that already hold and are restated: the approver is identified by the full
 Ed25519 key and the SHA-256 of the full ML-DSA-65 key, never by `pq_kid` (32
@@ -269,7 +287,7 @@ already has.
 | `from_tier`, `to_tier` | The supervised tier in force and the autonomous tier one above it. |
 | `robot_md_sha256`, `envelope_sha256` | Digests of the signed manifest and the Appendix C envelope in force. |
 | `frozen_skill_hashes` | SHA-256 of each frozen skill file allowed, sorted, at least one. |
-| `lease_minutes` | Default 60, ceiling 240 (4 h). A gate may lower the ceiling, never raise it. |
+| `lease_minutes` | Default 60, ceiling 240 (4 h). A gate may lower the ceiling, never raise it. The lease also ends when its bound E-stop attestation stops being current (rule 6), so in practice it lasts at most 30 minutes after that attestation was signed; a longer run needs a fresh attestation and a new lease. |
 | `heartbeat_timeout_s` | The dead-man window, 10 to 60 s, default 30. |
 | `heartbeat_ed25519_pub`, `heartbeat_device_id` | The per-lease presence key and the device that holds it (P8). |
 | `approver_principal_id` | The approver who must sign, pinned in `safety.hitl_approvers`. |
@@ -308,14 +326,19 @@ Rules, checked by the gate:
    does not define a second format (open question 6).
 5. **Inside the lease, never wider.** A live move needs no per-move AUTHORIZE only
    while the lease is active, only for a skill in `frozen_skill_hashes` whose file
-   still has that hash, and only after every other check the gate makes (envelope,
-   latch, servo health) passes. Anything else is refused and is not added to the
+   still has that hash, only when the commanded motion is itself one step of that
+   skill as the gate reads it from the hashed file (a caller-chosen joint target,
+   pose or position that merely carries a lease skill's hash is refused), and only
+   after every other check the gate makes (envelope, latch, servo health) passes. Anything else is refused and is not added to the
    lease. Other actions (for example a `plan.execute` outside the skills) still
    need their own AUTHORIZE. Each lease move is recorded (for example as a C.6
    `gate_decision`) with the approver as principal and the lease AUTHORIZE as
    authority.
-6. **How it ends.** A missed dead-man window (P8), lease expiry, a manifest or
-   envelope change, a digest mismatch or any watchdog fault ends it fail closed:
+6. **How it ends.** A missed dead-man window (P8), lease expiry, the bound E-stop
+   attestation (`estop_attest_id`) no longer being current (P2 rule 2: at most 30
+   minutes, or earlier on a hold, fault, demotion, disarm or manifest change), a
+   manifest or envelope change, a digest mismatch or any watchdog fault ends it
+   fail closed:
    a software hold (robot-gate: `HOLD_WATCHDOG`), the lightest tier
    (`L0_OBSERVE`) and the motors disarmed. Any STOP, ESTOP or software hold from
    any surface (phone, glasses, watch, agent) ends it at once and needs no
