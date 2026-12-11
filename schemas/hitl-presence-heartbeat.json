@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rcan.dev/schemas/hitl-presence-heartbeat.json",
+  "title": "Presence heartbeat for an autonomy lease (draft v0.1)",
+  "description": "Draft proposal (spec/hitl-approval-assurance-v0.1.md, P8). The PENDANT_HEARTBEAT 1.0 message of RRF robot-md-pendant (docs/gateway-integration-spec.md), sent by the approver's device while an autonomy lease (P7) is active. lease_id and seq are additions to the pendant shape and are proposed to robot-md-pendant; once accepted there, this file points to that schema. sig is Ed25519 over the RCAN canonical JSON (RFC 8785) of every other member, made with the per-lease session key whose public half the AUTHORIZE bound as heartbeat_ed25519_pub. Software only: 0 PL/SIL, never an E-stop.",
+  "type": "object",
+  "required": ["type", "schema_version", "pendant_id", "timestamp_ms", "operator_present", "lease_id", "seq", "sig"],
+  "additionalProperties": false,
+  "properties": {
+    "type": { "const": "PENDANT_HEARTBEAT" },
+    "schema_version": { "const": "1.0" },
+    "pendant_id": { "type": "string", "minLength": 1, "maxLength": 96, "description": "The sending device. Equals heartbeat_device_id bound in the lease's AUTHORIZE." },
+    "timestamp_ms": { "type": "integer", "minimum": 0, "description": "Sender clock, Unix ms. A gate refuses a heartbeat more than 10 s from its own clock." },
+    "operator_present": { "type": "boolean", "description": "false ends the lease at once." },
+    "approve_pressed": { "type": "boolean", "description": "Pendant member; informative for a phone. Never an approval: approvals are AUTHORIZE messages." },
+    "estop_wire_state": { "enum": ["normal", "tripped", "unknown"], "description": "Pendant member. tripped ends the lease at once. A phone has no wire and sends unknown or leaves it out." },
+    "battery_pct": { "type": "integer", "minimum": 0, "maximum": 100 },
+    "fw_version": { "type": "string", "maxLength": 64 },
+    "lease_id": { "type": "string", "minLength": 1, "maxLength": 128, "description": "Proposed addition: the lease this heartbeat keeps alive. A heartbeat for another lease is refused." },
+    "seq": { "type": "integer", "minimum": 1, "description": "Proposed addition: strictly increasing within a lease. A replayed or older seq is refused." },
+    "sig": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9+/]{85}[AQgw]==$",
+      "description": "Ed25519 signature (64 bytes, standard base64) over the canonical JSON of every other member."
+    }
+  }
+}

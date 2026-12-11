@@ -69,6 +69,22 @@ const uvKey = createPrivateKey({
   format: "jwk",
 });
 
+// Per-lease presence heartbeat session key (proposal P8). Ed25519 only: it is not
+// an approver key and is trusted only because a lease AUTHORIZE bound its public half.
+const HB_LABEL = "rcan hitl-approval v0.1 TEST heartbeat ed25519 seed (never use for real signing)";
+const HB_OTHER_LABEL = "rcan hitl-approval v0.1 TEST other-device heartbeat ed25519 seed (never use for real signing)";
+function edKey(label) {
+  const priv = createPrivateKey({
+    key: Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), Buffer.from(seed(label))]),
+    format: "der",
+    type: "pkcs8",
+  });
+  const pub = new Uint8Array(Buffer.from(createPublicKey(priv).export({ format: "jwk" }).x, "base64url"));
+  return { priv, pub };
+}
+const hbKey = edKey(HB_LABEL);
+const hbOther = edKey(HB_OTHER_LABEL);
+
 function signHybrid(key, msg) {
   const unsigned = { ...msg, pq_kid: key.pqKid };
   const input = canonical(unsigned);
@@ -135,6 +151,27 @@ const preimages = {
       auth_qr_session_id: "authqr-0002",
     },
   },
+  autonomy_lease: {
+    msg_id: "99999999-9999-4999-8999-999999999999",
+    ruri: RURI,
+    scope: "admin",
+    tool_name: "autonomy.lease",
+    tool_args: {
+      robot_id: ROBOT,
+      from_tier: "L2_SUPERVISED_CHAIN",
+      to_tier: "L3_AUTONOMOUS_FROZEN",
+      robot_md_sha256: H("a"),
+      envelope_sha256: H("b"),
+      frozen_skill_hashes: [H("d"), H("e")],
+      lease_minutes: 60,
+      heartbeat_timeout_s: 30,
+      heartbeat_ed25519_pub: b64(hbKey.pub),
+      heartbeat_device_id: "phone-1",
+      approver_principal_id: "approver-1",
+      estop_attest_id: "22222222-2222-4222-8222-222222222222",
+      evidence_audit_hashes: [H("1"), H("2"), H("3"), H("4"), H("5")],
+    },
+  },
 };
 
 const preimageCases = Object.entries(preimages).map(([name, preimage]) => ({
@@ -178,6 +215,21 @@ const invalidPreimages = [
     why: "A move binds exactly the listed arguments, so two implementations hash the same object.",
     preimage: { ...preimages.plan_execute, tool_args: { ...preimages.plan_execute.tool_args, speed_pct: 30 } },
   },
+  ...(() => {
+    const L = preimages.autonomy_lease;
+    const withArgs = (patch) => ({ ...L, tool_args: { ...L.tool_args, ...patch } });
+    const { heartbeat_ed25519_pub: _hb, ...noHbKey } = L.tool_args;
+    return [
+      { name: "autonomy_lease_over_ceiling", why: "P7: a lease lasts at most 240 minutes (4 h).", preimage: withArgs({ lease_minutes: 241 }) },
+      { name: "autonomy_lease_no_skills", why: "P7: a lease names at least one frozen skill; it never means any skill.", preimage: withArgs({ frozen_skill_hashes: [] }) },
+      { name: "autonomy_lease_wrong_scope", why: "P7: issuing a lease is an admin-scope action.", preimage: { ...L, scope: "control" } },
+      { name: "autonomy_lease_no_heartbeat_key", why: "P7/P8: the dead-man key is bound into the approval.", preimage: { ...L, tool_args: noHbKey } },
+      { name: "autonomy_lease_without_estop_attest", why: "P7: a lease always relies on a current E-stop attestation.", preimage: withArgs({ estop_attest_id: null }) },
+      { name: "autonomy_lease_window_too_long", why: "P7: the dead-man window is 10 to 60 s.", preimage: withArgs({ heartbeat_timeout_s: 300 }) },
+      { name: "autonomy_lease_envelope_absent", why: "P7: a lease is bound to a real envelope digest.", preimage: withArgs({ envelope_sha256: "absent" }) },
+      { name: "autonomy_lease_extra_arg", why: "P7: the lease binds exactly the listed arguments; nothing widens it.", preimage: withArgs({ any_skill: true }) },
+    ];
+  })(),
 ];
 
 // ---- messages ----
@@ -242,6 +294,39 @@ const authPromote = signHybrid(
     assurance: { ...v1Assurance, factors: ["possession", "inherence", "gesture", "proximity"] },
   }),
 );
+// P7: the full-auto unlock. A fresh approval made for this one lease request.
+const tLease = t0 + 120000;
+const pendingLease = signHybrid(cell, {
+  message_type: 10,
+  ruri: RURI,
+  thought_id: thoughtId(preimages.autonomy_lease),
+  original_command: {
+    message_type: 1,
+    ruri: RURI,
+    principal_id: "device:glasses-1",
+    role_level: 2,
+    scope: "admin",
+    action: "autonomy.lease",
+    parameters: {
+      tool_args: preimages.autonomy_lease.tool_args,
+      card: { title: "Turn on FULL AUTO for 60 min: frozen skills only, inside the signed bounds. HOLD ends it." },
+    },
+    timestamp_ms: tLease,
+    message_id: "99999999-9999-4999-8999-99999999aaaa",
+    priority: "NORMAL",
+    session_token: "gate-held-0000000000000002",
+  },
+  confidence: 1.0,
+  model_id: "none",
+  requires_auth_from_role: 3,
+  expires_at_ms: tLease + 30000,
+  timestamp_ms: tLease,
+  message_id: preimages.autonomy_lease.msg_id,
+});
+const authLease = signHybrid(
+  approver,
+  authorizeBase(preimages.autonomy_lease, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", tLease + 8000, { assurance: v1Assurance }),
+);
 // Version 2: the same move approval with a Secure Enclave style uv_sig inside assurance.
 const v2Unsigned = authorizeBase(preimages.plan_execute, "55555555-5555-4555-8555-555555555555", t0 + 12000, {
   assurance: { factors: ["possession", "inherence", "gesture"], user_verification: "biometric", key_storage: "secure-enclave" },
@@ -262,6 +347,8 @@ const validMessages = [
   { name: "authorize_plan_execute_v1", schema: "authorize", signer: "approver", preimage: "plan_execute", message: authPlan },
   { name: "authorize_estop_attest_v1", schema: "authorize", signer: "approver", preimage: "estop_attest", message: authEstop },
   { name: "authorize_trust_promote_v1", schema: "authorize", signer: "approver", preimage: "trust_promote", message: authPromote },
+  { name: "pending_auth_autonomy_lease", schema: "pending_auth", signer: "cell", message: pendingLease },
+  { name: "authorize_autonomy_lease_v1", schema: "authorize", signer: "approver", preimage: "autonomy_lease", message: authLease },
   { name: "authorize_plan_execute_v2_uv_sig", schema: "authorize", signer: "approver", preimage: "plan_execute", uv: true, message: authPlanV2 },
 ];
 
@@ -310,6 +397,56 @@ const invalidMessages = [
   },
 ];
 
+// ---- presence heartbeats (P8) ----
+const LEASE_ID = "lease-0123456789ab";
+const hbSign = (key, m) => ({ ...m, sig: b64(new Uint8Array(nodeSign(null, canonical(m), key.priv))) });
+const beat = (seq, tsMs, extra = {}, key = hbKey) =>
+  hbSign(key, {
+    type: "PENDANT_HEARTBEAT",
+    schema_version: "1.0",
+    pendant_id: "phone-1",
+    timestamp_ms: tsMs,
+    operator_present: true,
+    approve_pressed: false,
+    estop_wire_state: "unknown",
+    battery_pct: 80,
+    lease_id: LEASE_ID,
+    seq,
+    ...extra,
+  });
+const tStart = tLease + 9000; // the gate issued the lease 1 s after the AUTHORIZE arrived
+const hb1 = beat(1, tStart + 10000);
+const hb2 = beat(2, tStart + 20000);
+const validHeartbeats = [
+  { name: "phone_beat_1", key: "lease", message: hb1 },
+  { name: "phone_beat_2", key: "lease", message: hb2 },
+  {
+    name: "pendant_shape_with_wire",
+    key: "lease",
+    message: beat(3, tStart + 30000, { estop_wire_state: "normal", fw_version: "0.2.0" }),
+  },
+  { name: "operator_gone", key: "lease", ends_lease: true, message: beat(4, tStart + 40000, { operator_present: false }) },
+  { name: "signed_by_another_device", key: "other", message: beat(5, tStart + 50000, {}, hbOther) },
+];
+const invalidHeartbeats = [
+  { name: "no_lease_id", why: "P8: a presence heartbeat names the lease it keeps alive.", message: (({ lease_id: _x, ...r }) => r)(hb1) },
+  { name: "seq_zero", why: "P8: seq starts at 1 and increases.", message: { ...hb1, seq: 0 } },
+  { name: "unsigned", why: "P8: an unsigned heartbeat keeps nothing alive.", message: (({ sig: _x, ...r }) => r)(hb1) },
+  { name: "unknown_wire_state", why: "estop_wire_state is normal, tripped or unknown.", message: { ...hb1, estop_wire_state: "open" } },
+  { name: "approval_member", why: "P8: a heartbeat never carries an approval; only an AUTHORIZE approves.", message: { ...hb1, approves_msg_id: "x" } },
+  { name: "wrong_type", why: "P8 reuses PENDANT_HEARTBEAT; it is not the RCAN HEARTBEAT message.", message: { ...hb1, type: "HEARTBEAT" } },
+];
+// Dead-man timeline for the lease above (window 30 s, 60 min). Times are seconds after
+// issue; each case lists heartbeats the gate accepted and the expected end.
+const deadmanCases = [
+  { name: "kept_alive", window_s: 30, lease_s: 3600, accepted_beats_s: [10, 20, 45, 70], check_at_s: 95, expect: { active: true } },
+  { name: "missed_window", window_s: 30, lease_s: 3600, accepted_beats_s: [10, 20], check_at_s: 50.5, expect: { active: false, code: "L3_HEARTBEAT_EXPIRED", hold: "HOLD_WATCHDOG", tier_after: "L0_OBSERVE" } },
+  { name: "rejected_beats_do_not_count", window_s: 30, lease_s: 3600, accepted_beats_s: [], rejected_beats_s: [15, 25], check_at_s: 31, expect: { active: false, code: "L3_HEARTBEAT_EXPIRED", hold: "HOLD_WATCHDOG", tier_after: "L0_OBSERVE" } },
+  { name: "lease_ran_out", window_s: 30, lease_s: 60, accepted_beats_s: [20, 40, 59], check_at_s: 60, expect: { active: false, code: "L3_LEASE_EXPIRED", hold: "HOLD_WATCHDOG", tier_after: "L0_OBSERVE" } },
+  { name: "software_hold", window_s: 30, lease_s: 3600, accepted_beats_s: [10], hold_at_s: 12, check_at_s: 12, expect: { active: false, code: "SOFTWARE_HOLD", tier_after: "L0_OBSERVE" } },
+  { name: "person_ends_it", window_s: 30, lease_s: 3600, accepted_beats_s: [10], end_at_s: 15, check_at_s: 15, expect: { active: false, code: "ENDED", tier_after: "L2_SUPERVISED_CHAIN" } },
+];
+
 // ---- approver entries (P3) ----
 const entryToday = { principal_id: "approver-1", ed25519_pub: b64(approver.edPub), pq_pub_sha256: approver.pqSha };
 const validApprovers = [
@@ -335,12 +472,18 @@ const out = {
     approver: { ...approver.labels, ml_dsa_65_public_key_base64: b64(approver.pq.publicKey), pq_kid: approver.pqKid, pq_pub_sha256: approver.pqSha, ed25519_public_key_base64: b64(approver.edPub) },
     cell: { ...cell.labels, ml_dsa_65_public_key_base64: b64(cell.pq.publicKey), pq_kid: cell.pqKid, pq_pub_sha256: cell.pqSha, ed25519_public_key_base64: b64(cell.edPub) },
     uv_p256: { seed_label: UV_LABEL, public_key_x963_base64: b64(uvPub), public_key_sha256: sha256hex(uvPub) },
+    heartbeat_session: { seed_label: HB_LABEL, ed25519_public_key_base64: b64(hbKey.pub) },
+    heartbeat_other_device: { seed_label: HB_OTHER_LABEL, ed25519_public_key_base64: b64(hbOther.pub) },
   },
   manifest_safety: { hitl_approvers: [{ ...entryToday, purpose: "hitl_approver", key_storage: "secure-enclave", uv_pub_sha256: sha256hex(uvPub) }] },
   preimage_cases: preimageCases,
   invalid_preimages: invalidPreimages,
   valid_messages: validMessages,
   invalid_messages: invalidMessages,
+  lease: { lease_id: LEASE_ID, issued_at_ms: tStart, authority: authLease.message_id, pending_message_id: preimages.autonomy_lease.msg_id },
+  valid_heartbeats: validHeartbeats,
+  invalid_heartbeats: invalidHeartbeats,
+  deadman_cases: deadmanCases,
   valid_approvers: validApprovers,
   invalid_approvers: invalidApprovers,
 };

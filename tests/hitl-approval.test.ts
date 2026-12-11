@@ -24,6 +24,9 @@ const RCAN_PY_THOUGHT_IDS: Record<string, string> = {
   plan_execute: "invoke-sha256:eed9ea8d3559d2d6c5f5e9e901e255f3b1179f9d722caf47f276c846b466bbfa",
   estop_attest: "invoke-sha256:9427531cf506da6ea565669fcb1653b2db7632d700e2920da46f71be803f050e",
   trust_promote: "invoke-sha256:f8b4bc4e60777ed079964d0f32c269d311fdc8962ee414dfdaa9342511d6894a",
+  // P7: computed with rcan-py rcan.hitl.invoke_thought_id over this fixture's preimage
+  // (rcan-py has no lease vector of its own yet).
+  autonomy_lease: "invoke-sha256:7200053057c5fa19920e0c35574069fe317f0f45afdfebe43d2c9b573d6b5851",
 };
 
 function sortKeys(v: unknown): unknown {
@@ -50,6 +53,7 @@ const validators: Record<string, ReturnType<Ajv["compile"]>> = {
 const ajv20 = new Ajv2020({ allErrors: true, strict: true, allowUnionTypes: true });
 const preimageValidate = ajv20.compile(read("schemas/hitl-thought-preimage.json"));
 const approverValidate = ajv20.compile(read("schemas/hitl-approver.json"));
+const heartbeatValidate = ajv20.compile(read("schemas/hitl-presence-heartbeat.json"));
 
 // ---- verification (message-signing v1, pinned approver entry) ----
 type Msg = Record<string, any>;
@@ -97,7 +101,7 @@ const preimageByName: Record<string, Msg> = Object.fromEntries(fx.preimage_cases
 
 describe("hitl schemas", () => {
   it("published copies match", () => {
-    for (const p of ["hitl-thought-preimage.json", "hitl-approver.json", "messages/authorize.json", "messages/pending_auth.json"]) {
+    for (const p of ["hitl-thought-preimage.json", "hitl-approver.json", "hitl-presence-heartbeat.json", "messages/authorize.json", "messages/pending_auth.json"]) {
       expect(read(`public/schemas/${p}`), p).toEqual(read(`schemas/${p}`));
     }
   });
@@ -181,6 +185,113 @@ describe("thought_id preimages", () => {
     const a = preimageByName.trust_promote.preimage.tool_args;
     expect(tierN(a.to_tier) - tierN(a.from_tier)).toBe(1);
   });
+});
+
+describe("autonomy lease (P7)", () => {
+  const lease = preimageByName.autonomy_lease;
+  const args = lease.preimage.tool_args;
+
+  it("is a one-tier step from the supervised tier to the autonomous one", () => {
+    const tierN = (t: string) => Number(/^L(\d+)/.exec(t)![1]);
+    expect(tierN(args.to_tier) - tierN(args.from_tier)).toBe(1);
+  });
+
+  it("binds the frozen skills sorted and unique, the 60 min default and the 30 s window", () => {
+    expect([...args.frozen_skill_hashes].sort()).toEqual(args.frozen_skill_hashes);
+    expect(args.lease_minutes).toBe(60);
+    expect(args.heartbeat_timeout_s).toBe(30);
+  });
+
+  it("binds the heartbeat session key, which is not the approver key", () => {
+    expect(args.heartbeat_ed25519_pub).toBe(tk.heartbeat_session.ed25519_public_key_base64);
+    expect(args.heartbeat_ed25519_pub).not.toBe(tk.approver.ed25519_public_key_base64);
+  });
+
+  it("the lease AUTHORIZE is signed by the approver the lease names", () => {
+    const c = fx.valid_messages.find((x: Msg) => x.name === "authorize_autonomy_lease_v1");
+    expect(c.message.principal_id).toBe(args.approver_principal_id);
+    expect(c.message.thought_id).toBe(lease.thought_id);
+    expect(fx.lease.authority).toBe(c.message.message_id);
+    expect(fx.lease.pending_message_id).toBe(lease.preimage.msg_id);
+  });
+
+  it("a move approval cannot stand in for a lease approval", () => {
+    const move = fx.valid_messages.find((x: Msg) => x.name === "authorize_plan_execute_v1");
+    expect(move.message.thought_id).not.toBe(lease.thought_id);
+  });
+
+  it("changing any bound lease value changes the thought_id", () => {
+    for (const patch of [{ lease_minutes: 61 }, { frozen_skill_hashes: [...args.frozen_skill_hashes, "f".repeat(64)] }, { heartbeat_device_id: "phone-2" }]) {
+      const pre = { ...lease.preimage, tool_args: { ...args, ...patch } };
+      expect("invoke-sha256:" + sha256hex(canonical(pre))).not.toBe(lease.thought_id);
+    }
+  });
+});
+
+describe("presence heartbeats (P8)", () => {
+  const leasePub = tk.heartbeat_session.ed25519_public_key_base64 as string;
+  const verifyBeat = (m: Msg, pubB64: string): boolean => {
+    const { sig, ...rest } = m;
+    if (typeof sig !== "string") return false;
+    const key = createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x: Buffer.from(pubB64, "base64").toString("base64url") }, format: "jwk" });
+    try {
+      return nodeVerify(null, canonical(rest), key, b64d(sig));
+    } catch {
+      return false;
+    }
+  };
+
+  for (const c of fx.valid_heartbeats) {
+    it(`${c.name} passes hitl-presence-heartbeat.json`, () => {
+      expect(heartbeatValidate(c.message), JSON.stringify(heartbeatValidate.errors)).toBe(true);
+    });
+    it(`${c.name} ${c.key === "lease" ? "verifies" : "does not verify"} against the key the lease AUTHORIZE bound`, () => {
+      expect(verifyBeat(c.message, leasePub)).toBe(c.key === "lease");
+    });
+  }
+  for (const c of fx.invalid_heartbeats) {
+    it(`${c.name} fails (${c.why})`, () => expect(heartbeatValidate(c.message)).toBe(false));
+  }
+
+  it("names the lease and the device the AUTHORIZE bound, with an increasing seq", () => {
+    const args = preimageByName.autonomy_lease.preimage.tool_args;
+    const beats = fx.valid_heartbeats.filter((c: Msg) => c.key === "lease").map((c: Msg) => c.message);
+    for (const b of beats) {
+      expect(b.lease_id).toBe(fx.lease.lease_id);
+      expect(b.pendant_id).toBe(args.heartbeat_device_id);
+    }
+    const seqs = beats.map((b: Msg) => b.seq);
+    expect(seqs).toEqual([...seqs].sort((a: number, b: number) => a - b));
+    expect(new Set(seqs).size).toBe(seqs.length);
+  });
+
+  it("a changed member breaks the heartbeat signature", () => {
+    const b = fx.valid_heartbeats[0].message;
+    expect(verifyBeat({ ...b, seq: 99 }, leasePub)).toBe(false);
+    expect(verifyBeat({ ...b, operator_present: false }, leasePub)).toBe(false);
+  });
+
+  // Reference reading of the P7/P8 end rules, so implementations can compare outcomes.
+  const deadman = (c: Msg): { active: boolean; code?: string } => {
+    const t = c.check_at_s as number;
+    if (c.hold_at_s !== undefined && t >= c.hold_at_s) return { active: false, code: "SOFTWARE_HOLD" };
+    if (c.end_at_s !== undefined && t >= c.end_at_s) return { active: false, code: "ENDED" };
+    const last = Math.max(0, ...(c.accepted_beats_s as number[]).filter((s) => s <= t));
+    if (t - last > c.window_s) return { active: false, code: "L3_HEARTBEAT_EXPIRED" };
+    if (t >= c.lease_s) return { active: false, code: "L3_LEASE_EXPIRED" };
+    return { active: true };
+  };
+  for (const c of fx.deadman_cases) {
+    it(`dead-man case ${c.name}`, () => {
+      const r = deadman(c);
+      expect(r.active).toBe(c.expect.active);
+      if (!c.expect.active) expect(r.code).toBe(c.expect.code);
+      if (c.expect.code?.startsWith("L3_")) {
+        expect(c.expect.hold).toBe("HOLD_WATCHDOG");
+        expect(c.expect.tier_after).toBe("L0_OBSERVE");
+      }
+    });
+  }
 });
 
 describe("approver entries (P3)", () => {
